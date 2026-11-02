@@ -1,0 +1,302 @@
+'use client';
+
+import React, { useEffect, useRef } from 'react';
+import { Coordinates } from '@ambulane/shared';
+
+interface LeafletMapProps {
+  center?: [number, number];
+  zoom?: number;
+  ambulanceLocation?: Coordinates | null;
+  userLocation?: Coordinates | null;
+  hospitalLocation?: Coordinates | null;
+  routePolyline?: [number, number][] | null;
+  isEmergencyActive?: boolean;
+  onMapClick?: (coords: Coordinates) => void;
+  otherUsers?: Array<{
+    id: string;
+    name: string;
+    latitude: number;
+    longitude: number;
+    isAlerted?: boolean;
+    isSimulated?: boolean;
+  }>;
+  className?: string;
+}
+
+export default function LeafletMap({
+  center = [37.7749, -122.4194],
+  zoom = 14,
+  ambulanceLocation,
+  userLocation,
+  hospitalLocation,
+  routePolyline,
+  isEmergencyActive = false,
+  onMapClick,
+  otherUsers = [],
+  className = 'h-full w-full'
+}: LeafletMapProps) {
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<any>(null);
+  const markersRef = useRef<{ [key: string]: any }>({});
+  const polylineLayerRef = useRef<any>(null);
+  const corridorLayerRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !mapContainerRef.current) return;
+
+    let isMounted = true;
+
+    // Dynamically import Leaflet
+    import('leaflet').then((L) => {
+      if (!isMounted || !mapContainerRef.current) return;
+
+      if (!mapInstanceRef.current) {
+        // Initialize Map
+        const map = L.map(mapContainerRef.current, {
+          center,
+          zoom,
+          zoomControl: false
+        });
+
+        // Add OpenStreetMap Tile Layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19
+        }).addTo(map);
+
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        if (onMapClick) {
+          map.on('click', (e: any) => {
+            onMapClick({ latitude: e.latlng.lat, longitude: e.latlng.lng });
+          });
+        }
+
+        mapInstanceRef.current = map;
+      }
+
+      const map = mapInstanceRef.current;
+
+      // 1. Render Route Polyline & Emergency Corridor Buffer
+      if (routePolyline && routePolyline.length > 1) {
+        if (polylineLayerRef.current) {
+          map.removeLayer(polylineLayerRef.current);
+        }
+        if (corridorLayerRef.current) {
+          map.removeLayer(corridorLayerRef.current);
+        }
+
+        // Corridor buffer (wide transparent polygon behind route)
+        if (isEmergencyActive) {
+          corridorLayerRef.current = L.polyline(routePolyline as any, {
+            color: '#ef4444',
+            weight: 36,
+            opacity: 0.22,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(map);
+        }
+
+        // Main Route line
+        polylineLayerRef.current = L.polyline(routePolyline as any, {
+          color: isEmergencyActive ? '#dc2626' : '#2563eb',
+          weight: 6,
+          opacity: 0.85,
+          dashArray: isEmergencyActive ? undefined : '10, 8'
+        }).addTo(map);
+
+        // Auto-fit bounds if first time rendering route
+        try {
+          map.fitBounds(polylineLayerRef.current.getBounds(), {
+            padding: [50, 50],
+            maxZoom: 16
+          });
+        } catch (e) {}
+      } else {
+        if (polylineLayerRef.current) {
+          map.removeLayer(polylineLayerRef.current);
+          polylineLayerRef.current = null;
+        }
+        if (corridorLayerRef.current) {
+          map.removeLayer(corridorLayerRef.current);
+          corridorLayerRef.current = null;
+        }
+      }
+
+      // 2. Ambulance Marker
+      if (ambulanceLocation) {
+        const ambLatLng = [ambulanceLocation.latitude, ambulanceLocation.longitude];
+        const ambIcon = L.divIcon({
+          className: 'custom-amb-marker',
+          html: `
+            <div class="relative flex items-center justify-center">
+              ${
+                isEmergencyActive
+                  ? '<div class="absolute -inset-3 rounded-full bg-red-500 opacity-60 animate-ping"></div>'
+                  : ''
+              }
+              <div class="relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-red-600 shadow-xl text-white font-bold text-lg">
+                🚑
+              </div>
+            </div>
+          `,
+          iconSize: [40, 40],
+          iconAnchor: [20, 20]
+        });
+
+        if (markersRef.current['ambulance']) {
+          markersRef.current['ambulance'].setLatLng(ambLatLng);
+          markersRef.current['ambulance'].setIcon(ambIcon);
+        } else {
+          markersRef.current['ambulance'] = L.marker(ambLatLng as any, {
+            icon: ambIcon,
+            zIndexOffset: 1000
+          })
+            .bindPopup(
+              '<b>🚑 Emergency Ambulance</b><br>' +
+                (isEmergencyActive ? '<span style="color:red;font-weight:bold;">🚨 EMERGENCY ALERT ACTIVE</span>' : 'Standard Transit')
+            )
+            .addTo(map);
+        }
+      } else if (markersRef.current['ambulance']) {
+        map.removeLayer(markersRef.current['ambulance']);
+        delete markersRef.current['ambulance'];
+      }
+
+      // 3. User Marker
+      if (userLocation) {
+        const userLatLng = [userLocation.latitude, userLocation.longitude];
+        const userIcon = L.divIcon({
+          className: 'custom-user-marker',
+          html: `
+            <div class="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-lg">
+              🚗
+            </div>
+          `,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        });
+
+        if (markersRef.current['user']) {
+          markersRef.current['user'].setLatLng(userLatLng);
+        } else {
+          markersRef.current['user'] = L.marker(userLatLng as any, {
+            icon: userIcon,
+            zIndexOffset: 900
+          })
+            .bindPopup('<b>🚗 Your Location</b><br>Normal Road User')
+            .addTo(map);
+        }
+      }
+
+      // 4. Hospital Marker
+      if (hospitalLocation) {
+        const hospLatLng = [hospitalLocation.latitude, hospitalLocation.longitude];
+        const hospIcon = L.divIcon({
+          className: 'custom-hosp-marker',
+          html: `
+            <div class="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-white shadow-xl font-bold">
+              🏥
+            </div>
+          `,
+          iconSize: [40, 40],
+          iconAnchor: [20, 20]
+        });
+
+        if (markersRef.current['hospital']) {
+          markersRef.current['hospital'].setLatLng(hospLatLng);
+        } else {
+          markersRef.current['hospital'] = L.marker(hospLatLng as any, {
+            icon: hospIcon,
+            zIndexOffset: 800
+          })
+            .bindPopup('<b>🏥 Emergency Hospital Destination</b>')
+            .addTo(map);
+        }
+      }
+
+      // 5. Other / Simulated Road Users
+      const activeOtherUserIds = new Set(otherUsers.map((u) => u.id));
+      // Remove stale markers
+      Object.keys(markersRef.current).forEach((key) => {
+        if (key.startsWith('other_') && !activeOtherUserIds.has(key.replace('other_', ''))) {
+          map.removeLayer(markersRef.current[key]);
+          delete markersRef.current[key];
+        }
+      });
+
+      otherUsers.forEach((u) => {
+        const key = `other_${u.id}`;
+        const uLatLng = [u.latitude, u.longitude];
+        const iconColor = u.isAlerted ? 'bg-amber-500 animate-pulse' : 'bg-slate-700';
+
+        const icon = L.divIcon({
+          className: 'other-user-marker',
+          html: `
+            <div class="flex flex-col items-center">
+              <div class="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white ${iconColor} text-white shadow-md text-xs font-bold">
+                🚗
+              </div>
+              <span class="rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-white whitespace-nowrap mt-0.5 font-medium">
+                ${u.name.split(' ')[0]} ${u.isSimulated ? '(Sim)' : ''}
+              </span>
+            </div>
+          `,
+          iconSize: [40, 45],
+          iconAnchor: [20, 22]
+        });
+
+        if (markersRef.current[key]) {
+          markersRef.current[key].setLatLng(uLatLng);
+          markersRef.current[key].setIcon(icon);
+        } else {
+          markersRef.current[key] = L.marker(uLatLng as any, { icon })
+            .bindPopup(`<b>${u.name}</b><br>${u.isAlerted ? '⚠️ Alert Received!' : 'Safe'}`)
+            .addTo(map);
+        }
+      });
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [
+    ambulanceLocation,
+    userLocation,
+    hospitalLocation,
+    routePolyline,
+    isEmergencyActive,
+    otherUsers
+  ]);
+
+  return (
+    <div className={`relative ${className}`}>
+      <div ref={mapContainerRef} className="h-full w-full" />
+
+      {/* Map Legend */}
+      <div className="absolute bottom-4 left-4 z-[400] rounded-xl border border-slate-200/80 bg-white/95 p-3 shadow-lg backdrop-blur-md text-xs space-y-1.5 pointer-events-auto">
+        <div className="font-semibold text-slate-800 text-[11px] uppercase tracking-wider mb-1">
+          Map Legend
+        </div>
+        <div className="flex items-center gap-2 text-slate-600">
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] text-white">🚑</span>
+          <span>Ambulance</span>
+        </div>
+        <div className="flex items-center gap-2 text-slate-600">
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] text-white">🏥</span>
+          <span>Hospital Destination</span>
+        </div>
+        <div className="flex items-center gap-2 text-slate-600">
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[10px] text-white">🚗</span>
+          <span>You / Road Users</span>
+        </div>
+        {isEmergencyActive && (
+          <div className="flex items-center gap-2 text-red-600 font-medium">
+            <span className="inline-block h-2.5 w-6 rounded-full bg-red-400 opacity-60"></span>
+            <span>300m Alert Corridor</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

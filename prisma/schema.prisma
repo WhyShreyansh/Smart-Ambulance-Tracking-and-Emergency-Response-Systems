@@ -1,0 +1,124 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String                 @id @default(uuid())
+  name             String
+  email            String                 @unique
+  passwordHash     String
+  role             String                 // AMBULANCE_DRIVER or NORMAL_USER
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  ambulances       Ambulance[]
+  trips            Trip[]
+  location         UserLocation?
+  acknowledgements AlertAcknowledgement[]
+
+  @@index([role])
+  @@index([email])
+}
+
+model Ambulance {
+  id            String           @id @default(uuid())
+  vehicleNumber String           @unique
+  driverId      String
+  status        String           @default("AVAILABLE") // AVAILABLE, ON_TRIP, MAINTENANCE
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  driver        User             @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  trips         Trip[]
+  alerts        EmergencyAlert[]
+
+  @@index([driverId])
+  @@index([status])
+}
+
+model Trip {
+  id                   String           @id @default(uuid())
+  ambulanceId          String
+  driverId             String
+  startLatitude        Float
+  startLongitude       Float
+  startAddress         String?
+  destinationLatitude  Float
+  destinationLongitude Float
+  destinationName      String
+  destinationAddress   String?
+  routePolyline        String           // JSON serialized array of [lat, lng] coordinates
+  distanceMeters       Float            @default(0)
+  durationSeconds      Float            @default(0)
+  status               String           @default("PLANNED") // PLANNED, EN_ROUTE_TO_HOSPITAL, COMPLETED, CANCELLED
+  startedAt            DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  ambulance            Ambulance        @relation(fields: [ambulanceId], references: [id], onDelete: Cascade)
+  driver               User             @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  alerts               EmergencyAlert[]
+
+  @@index([status])
+  @@index([driverId])
+  @@index([ambulanceId])
+}
+
+model EmergencyAlert {
+  id               String                 @id @default(uuid())
+  tripId           String
+  ambulanceId      String
+  status           String                 @default("ACTIVE") // ACTIVE, DEACTIVATED, EXPIRED
+  radiusMeters     Float                  @default(300)
+  currentLatitude  Float?
+  currentLongitude Float?
+  activatedAt      DateTime               @default(now())
+  expiresAt        DateTime?
+  deactivatedAt    DateTime?
+  trip             Trip                   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  ambulance        Ambulance              @relation(fields: [ambulanceId], references: [id], onDelete: Cascade)
+  acknowledgements AlertAcknowledgement[]
+
+  @@index([status])
+  @@index([tripId])
+}
+
+model UserLocation {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  latitude  Float
+  longitude Float
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AlertAcknowledgement {
+  id             String         @id @default(uuid())
+  alertId        String
+  userId         String
+  acknowledgedAt DateTime       @default(now())
+  alert          EmergencyAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([alertId, userId])
+  @@index([alertId])
+  @@index([userId])
+}
+
+model Hospital {
+  id             String   @id @default(uuid())
+  name           String
+  address        String
+  latitude       Float
+  longitude      Float
+  emergencyPhone String?
+  availableBeds  Int      @default(15)
+  createdAt      DateTime @default(now())
+
+  @@index([name])
+}
