@@ -102,4 +102,13 @@ export class TripController {
       res.status(500).json({ error: err.message || 'Failed to get trip history.' });
     }
   }
+
+  public static async getActiveCorridorPoint(req: Request, res: Response): Promise<void> {
+    try {
+      const point = await TripService.getActiveCorridorPoint();
+      res.status(200).json(point);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'Failed to get active corridor point.' });
+    }
+  }
 }

@@ -29,7 +29,9 @@ export default function DriverDashboardPage() {
   const {
     activeTrip,
     startCoords,
+    setStartCoords,
     selectedHospital,
+    setSelectedHospital,
     calculatedRoute,
     isEmergencyActive,
     currentAmbulanceCoord,
@@ -53,6 +55,8 @@ export default function DriverDashboardPage() {
     ? [currentAmbulanceCoord.latitude, currentAmbulanceCoord.longitude]
     : startCoords
     ? [startCoords.latitude, startCoords.longitude]
+    : selectedHospital
+    ? [selectedHospital.latitude, selectedHospital.longitude]
     : [37.7749, -122.4194];
 
   const mapPolyline = activeTrip?.routePolyline || calculatedRoute?.coordinates;
@@ -128,6 +132,21 @@ export default function DriverDashboardPage() {
             { id: 'sim-2', name: 'Marcus (Ahead 650m)', latitude: 37.7806, longitude: -122.4137, isAlerted: false, isSimulated: true },
             { id: 'sim-3', name: 'Elena (Off Route)', latitude: 37.7745, longitude: -122.4230, isAlerted: false, isSimulated: true }
           ]}
+          onMapClick={(coords) => {
+            if (activeTrip) return;
+            if (!startCoords) {
+              setStartCoords(coords, `Origin Pin (${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)})`);
+            } else if (!selectedHospital) {
+              setSelectedHospital({
+                id: `map_pin_${Date.now()}`,
+                name: 'Pinned Destination',
+                address: `Custom Pin (${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)})`,
+                latitude: coords.latitude,
+                longitude: coords.longitude,
+                availableBeds: 12
+              });
+            }
+          }}
           className="h-full w-full"
         />
 

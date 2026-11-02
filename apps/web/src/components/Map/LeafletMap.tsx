@@ -8,6 +8,7 @@ interface LeafletMapProps {
   zoom?: number;
   ambulanceLocation?: Coordinates | null;
   userLocation?: Coordinates | null;
+  userDestination?: Coordinates | null;
   hospitalLocation?: Coordinates | null;
   routePolyline?: [number, number][] | null;
   isEmergencyActive?: boolean;
@@ -28,6 +29,7 @@ export default function LeafletMap({
   zoom = 14,
   ambulanceLocation,
   userLocation,
+  userDestination,
   hospitalLocation,
   routePolyline,
   isEmergencyActive = false,
@@ -76,6 +78,10 @@ export default function LeafletMap({
       }
 
       const map = mapInstanceRef.current;
+
+      if (center && (!routePolyline || routePolyline.length < 2)) {
+        map.setView(center, map.getZoom() || zoom);
+      }
 
       // 1. Render Route Polyline & Emergency Corridor Buffer
       if (routePolyline && routePolyline.length > 1) {
@@ -189,7 +195,36 @@ export default function LeafletMap({
         }
       }
 
-      // 4. Hospital Marker
+      // 4. User Destination Marker (if user set a destination)
+      if (userDestination) {
+        const destLatLng = [userDestination.latitude, userDestination.longitude];
+        const destIcon = L.divIcon({
+          className: 'custom-user-dest-marker',
+          html: `
+            <div class="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-purple-600 text-white shadow-lg text-sm font-bold">
+              🏁
+            </div>
+          `,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        });
+
+        if (markersRef.current['userDest']) {
+          markersRef.current['userDest'].setLatLng(destLatLng);
+        } else {
+          markersRef.current['userDest'] = L.marker(destLatLng as any, {
+            icon: destIcon,
+            zIndexOffset: 850
+          })
+            .bindPopup('<b>🏁 Your Destination</b>')
+            .addTo(map);
+        }
+      } else if (markersRef.current['userDest']) {
+        map.removeLayer(markersRef.current['userDest']);
+        delete markersRef.current['userDest'];
+      }
+
+      // 5. Hospital Marker
       if (hospitalLocation) {
         const hospLatLng = [hospitalLocation.latitude, hospitalLocation.longitude];
         const hospIcon = L.divIcon({
@@ -215,7 +250,7 @@ export default function LeafletMap({
         }
       }
 
-      // 5. Other / Simulated Road Users
+      // 6. Other / Simulated Road Users
       const activeOtherUserIds = new Set(otherUsers.map((u) => u.id));
       // Remove stale markers
       Object.keys(markersRef.current).forEach((key) => {
@@ -261,8 +296,10 @@ export default function LeafletMap({
       isMounted = false;
     };
   }, [
+    center,
     ambulanceLocation,
     userLocation,
+    userDestination,
     hospitalLocation,
     routePolyline,
     isEmergencyActive,

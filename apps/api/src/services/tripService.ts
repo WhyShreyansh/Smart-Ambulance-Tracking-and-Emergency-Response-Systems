@@ -243,4 +243,42 @@ export class TripService {
       routePolyline: JSON.parse(t.routePolyline) as [number, number][]
     }));
   }
+
+  public static async getActiveCorridorPoint() {
+    const activeTrip = await prisma.trip.findFirst({
+      where: {
+        status: { in: [TripStatus.EN_ROUTE_TO_HOSPITAL, TripStatus.PLANNED] }
+      },
+      include: {
+        ambulance: true,
+        alerts: {
+          where: { status: 'ACTIVE' },
+          take: 1
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    if (!activeTrip) return null;
+
+    const polyline: [number, number][] = JSON.parse(activeTrip.routePolyline);
+    const activeAlert = activeTrip.alerts[0];
+    const ambLat = activeAlert?.currentLatitude ?? activeTrip.startLatitude;
+    const ambLon = activeAlert?.currentLongitude ?? activeTrip.startLongitude;
+
+    // Pick point along polyline ~200m ahead
+    let targetPoint: [number, number] = polyline[0];
+    if (polyline.length >= 2) {
+      const idx = Math.min(polyline.length - 1, Math.max(1, Math.floor(polyline.length * 0.25)));
+      targetPoint = polyline[idx];
+    }
+
+    return {
+      tripId: activeTrip.id,
+      ambulanceLocation: { latitude: ambLat, longitude: ambLon },
+      recommendedUserLocation: { latitude: targetPoint[0], longitude: targetPoint[1] },
+      isEmergencyActive: !!activeAlert,
+      destinationName: activeTrip.destinationName
+    };
+  }
 }

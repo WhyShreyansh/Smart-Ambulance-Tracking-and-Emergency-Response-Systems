@@ -356,20 +356,47 @@ export class SocketManager {
     // -------------------------------------------------------------------------
     // NORMAL USER EVENTS
     // -------------------------------------------------------------------------
-    socket.on(SOCKET_EVENTS.USER_REGISTER_LOCATION, async (data: Coordinates) => {
+    const evaluateAndNotifyUser = async (data: Coordinates) => {
       const record = this.connectedUsers.get(user.id);
       if (record) {
         record.location = { latitude: data.latitude, longitude: data.longitude };
       }
 
-      // Persist in DB asynchronously
-      await prisma.userLocation.upsert({
-        where: { userId: user.id },
-        create: { userId: user.id, latitude: data.latitude, longitude: data.longitude },
-        update: { latitude: data.latitude, longitude: data.longitude }
-      });
+      // Check if activeTrips cache needs refreshing from DB
+      if (this.activeTrips.size === 0) {
+        try {
+          const dbTrips = await prisma.trip.findMany({
+            where: { status: 'EN_ROUTE_TO_HOSPITAL' },
+            include: {
+              ambulance: true,
+              alerts: { where: { status: 'ACTIVE' }, take: 1 }
+            }
+          });
+          for (const t of dbTrips) {
+            const actAlert = t.alerts[0];
+            if (actAlert) {
+              this.activeTrips.set(t.id, {
+                tripId: t.id,
+                ambulanceId: t.ambulanceId,
+                driverId: t.driverId,
+                polyline: JSON.parse(t.routePolyline),
+                currentCoord: {
+                  latitude: actAlert.currentLatitude ?? t.startLatitude,
+                  longitude: actAlert.currentLongitude ?? t.startLongitude
+                },
+                activeAlertId: actAlert.id,
+                radiusMeters: actAlert.radiusMeters,
+                destinationName: t.destinationName,
+                vehicleNumber: t.ambulance.vehicleNumber
+              });
+            }
+          }
+        } catch (e) {
+          logger.error('Failed to sync active trips from DB for location evaluation', e);
+        }
+      }
 
-      // Immediate check if user is in any active alert corridor
+      // Evaluate proximity to any active emergency alert
       for (const [tripId, trip] of this.activeTrips.entries()) {
         if (!trip.activeAlertId) continue;
         const evalResult = evaluateUserAlertEligibility(
@@ -378,9 +405,13 @@ export class SocketManager {
           trip.polyline,
           {
             alertRadiusMeters: trip.radiusMeters,
-            corridorWidthMeters: config.alertCorridorWidthMeters
+            corridorWidthMeters: config.alertCorridorWidthMeters,
+            aheadBufferMeters: config.alertAheadBufferMeters,
+            behindBufferMeters: config.alertBehindBufferMeters
           }
         );
+
+        const hasActiveAlert = record?.activeAlerts.has(trip.activeAlertId);
 
         if (evalResult.isEligible && evalResult.isApproaching) {
           record?.activeAlerts.add(trip.activeAlertId);
@@ -396,15 +427,33 @@ export class SocketManager {
             activatedAt: new Date().toISOString(),
             urgencyLevel: evalResult.guidance.urgencyLevel
           });
+        } else if (hasActiveAlert && (evalResult.hasPassed || !evalResult.isEligible)) {
+          record?.activeAlerts.delete(trip.activeAlertId);
+          socket.emit(SOCKET_EVENTS.EMERGENCY_ALERT_EXPIRED, {
+            alertId: trip.activeAlertId,
+            tripId: trip.tripId,
+            reason: evalResult.hasPassed ? 'PASSED' : 'OUT_OF_RANGE',
+            message: evalResult.hasPassed
+              ? 'The ambulance has passed your location safely. Resume normal driving.'
+              : 'You are now safely out of the emergency corridor.'
+          });
         }
       }
+    };
+
+    socket.on(SOCKET_EVENTS.USER_REGISTER_LOCATION, async (data: Coordinates) => {
+      // Persist in DB asynchronously
+      await prisma.userLocation.upsert({
+        where: { userId: user.id },
+        create: { userId: user.id, latitude: data.latitude, longitude: data.longitude },
+        update: { latitude: data.latitude, longitude: data.longitude }
+      });
+
+      await evaluateAndNotifyUser(data);
     });
 
     socket.on(SOCKET_EVENTS.USER_LOCATION_UPDATE, async (data: Coordinates) => {
-      const record = this.connectedUsers.get(user.id);
-      if (record) {
-        record.location = { latitude: data.latitude, longitude: data.longitude };
-      }
+      await evaluateAndNotifyUser(data);
     });
 
     socket.on(SOCKET_EVENTS.USER_ACKNOWLEDGE_ALERT, async (data: { alertId: string }) => {

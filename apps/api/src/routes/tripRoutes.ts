@@ -29,6 +29,7 @@ router.post(
 
 // Authenticated queries
 router.get('/active', authenticateJwt, TripController.getActiveTrip);
+router.get('/corridor-point', authenticateJwt, TripController.getActiveCorridorPoint);
 router.get('/history', authenticateJwt, TripController.getTripHistory);
 router.get('/:id', authenticateJwt, TripController.getTripById);
 

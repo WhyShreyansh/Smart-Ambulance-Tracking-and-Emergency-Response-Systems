@@ -31,11 +31,12 @@ export class GeocodingService {
     }
 
     try {
-      const url = `${config.nominatimGeocodingUrl}/search?format=json&q=${encodeURIComponent(query)}&limit=5`;
+      const url = `${config.nominatimGeocodingUrl}/search?format=json&q=${encodeURIComponent(query)}&limit=8&addressdetails=1`;
       const response = await axios.get(url, {
-        timeout: 3000,
+        timeout: 6000,
         headers: {
-          'User-Agent': 'SmartAmbulancePlatform/1.0 (emergency-mobility@example.com)'
+          'User-Agent': 'SmartAmbulancePlatform/1.0 (emergency-mobility@example.com)',
+          'Accept-Language': 'en'
         }
       });
 
@@ -49,7 +50,7 @@ export class GeocodingService {
         return results;
       }
     } catch (err: any) {
-      logger.warn(`Nominatim geocoding failed (${err.message}). Using local demo addresses.`);
+      logger.warn(`Nominatim geocoding failed (${err.message}). Using fallback locations.`);
     }
 
     // Filter local demo locations

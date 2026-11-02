@@ -137,9 +137,10 @@ export default function LocationInputPanel() {
             <button
               type="submit"
               disabled={isSearching}
-              className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+              className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 transition flex items-center gap-1 shadow-sm"
             >
               {isSearching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+              <span>Search</span>
             </button>
           </form>
 

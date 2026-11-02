@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAlertStore } from '../../store/useAlertStore';
-import { UserRole } from '@ambulane/shared';
+import { UserRole, Coordinates } from '@ambulane/shared';
 import LeafletMap from '../../components/Map/LeafletMap';
 import UserStatusPanel from '../../components/User/UserStatusPanel';
 import SafetyDisclaimer from '../../components/Common/SafetyDisclaimer';
@@ -28,6 +28,9 @@ export default function UserDashboardPage() {
     expiredNotice,
     setUserLocation
   } = useAlertStore();
+
+  const [userDestination, setUserDestination] = useState<Coordinates | null>(null);
+  const [destinationAddress, setDestinationAddress] = useState<string>('');
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -92,7 +95,14 @@ export default function UserDashboardPage() {
           )}
 
           {/* User Presence & GPS Control */}
-          <UserStatusPanel />
+          <UserStatusPanel
+            userDestination={userDestination}
+            setUserDestination={(coords, addr) => {
+              setUserDestination(coords);
+              if (addr) setDestinationAddress(addr);
+            }}
+            destinationAddress={destinationAddress}
+          />
 
           {/* Safety Disclaimer */}
           <SafetyDisclaimer />
@@ -105,6 +115,7 @@ export default function UserDashboardPage() {
           center={mapCenter}
           zoom={15}
           userLocation={userLocation}
+          userDestination={userDestination}
           ambulanceLocation={
             currentAlert
               ? currentAlert.ambulanceLocation
