@@ -18,7 +18,9 @@ declare global {
   }
 }
 
-export function authenticateJwt(req: Request, res: Response, next: NextFunction): void {
+import { prisma } from '../config/prisma';
+
+export async function authenticateJwt(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Authentication required. No Bearer token provided.' });
@@ -28,7 +30,24 @@ export function authenticateJwt(req: Request, res: Response, next: NextFunction)
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, config.jwtSecret) as AuthenticatedUser;
-    req.user = decoded;
+
+    // Check if user exists in database or recover by email if reseeded
+    let dbUser = await prisma.user.findUnique({ where: { id: decoded.id } });
+    if (!dbUser && decoded.email) {
+      dbUser = await prisma.user.findUnique({ where: { email: decoded.email } });
+    }
+
+    if (dbUser) {
+      req.user = {
+        id: dbUser.id,
+        name: dbUser.name,
+        email: dbUser.email,
+        role: dbUser.role as UserRole
+      };
+    } else {
+      req.user = decoded;
+    }
+
     next();
   } catch (err) {
     res.status(401).json({ error: 'Invalid or expired token.' });

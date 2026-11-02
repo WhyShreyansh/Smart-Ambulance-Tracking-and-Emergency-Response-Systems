@@ -31,14 +31,15 @@ export class TripService {
       });
     }
 
-    // Cancel any older dangling PLANNED trips for this driver
+    // Clean up any older active or planned trips for this driver
     await prisma.trip.updateMany({
       where: {
         driverId,
-        status: TripStatus.PLANNED
+        status: { in: [TripStatus.PLANNED, TripStatus.EN_ROUTE_TO_HOSPITAL] }
       },
       data: {
-        status: TripStatus.CANCELLED
+        status: TripStatus.COMPLETED,
+        completedAt: new Date()
       }
     });
 

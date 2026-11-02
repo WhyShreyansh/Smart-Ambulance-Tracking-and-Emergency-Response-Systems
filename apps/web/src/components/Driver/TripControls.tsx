@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { useTripStore } from '../../store/useTripStore';
+import { useAuthStore } from '../../store/useAuthStore';
+import { UserRole } from '@ambulane/shared';
 import {
   Route,
   Play,
@@ -10,16 +12,20 @@ import {
   RotateCcw,
   Loader2,
   Clock,
-  Compass
+  Compass,
+  RefreshCw
 } from 'lucide-react';
 
 export default function TripControls() {
+  const { user, demoLogin } = useAuthStore();
   const {
     startCoords,
     selectedHospital,
     calculatedRoute,
     isCalculatingRoute,
     routeError,
+    tripError,
+    setTripError,
     calculateRoute,
     createAndStartTrip,
     activeTrip,
@@ -35,6 +41,18 @@ export default function TripControls() {
 
   const handleStart = async () => {
     setIsStartingTrip(true);
+    setTripError(null);
+
+    // Auto-ensure Driver authentication if user is logged in as road user in another tab
+    if (!user || user.role !== UserRole.AMBULANCE_DRIVER) {
+      const ok = await demoLogin(UserRole.AMBULANCE_DRIVER);
+      if (!ok) {
+        setTripError('Driver authentication required. Please log in as Ambulance Driver.');
+        setIsStartingTrip(false);
+        return;
+      }
+    }
+
     await createAndStartTrip();
     setIsStartingTrip(false);
   };
@@ -64,6 +82,26 @@ export default function TripControls() {
         <div className="rounded-xl bg-red-50 p-2.5 text-xs text-red-700 border border-red-200 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 text-red-500 shrink-0" />
           <span>{routeError}</span>
+        </div>
+      )}
+
+      {tripError && (
+        <div className="rounded-xl bg-red-50 p-3 text-xs text-red-800 border border-red-200 space-y-2">
+          <div className="flex items-center gap-2 font-bold text-red-700">
+            <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+            <span>{tripError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await demoLogin(UserRole.AMBULANCE_DRIVER);
+              setTripError(null);
+            }}
+            className="flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold px-2.5 py-1 text-[11px] shadow-sm transition"
+          >
+            <RefreshCw className="h-3 w-3" />
+            <span>Re-authenticate as Driver</span>
+          </button>
         </div>
       )}
 

@@ -44,6 +44,7 @@ interface TripState {
   setSimulatingMovement: (simulating: boolean) => void;
   setSimulationSpeed: (speedMs: number) => void;
   resetTripForm: () => void;
+  setTripError: (err: string | null) => void;
 }
 
 export const useTripStore = create<TripState>((set, get) => ({
@@ -54,6 +55,8 @@ export const useTripStore = create<TripState>((set, get) => ({
   calculatedRoute: null,
   isCalculatingRoute: false,
   routeError: null,
+  tripError: null,
+  setTripError: (err) => set({ tripError: err }),
 
   isEmergencyActive: false,
   activeAlertId: null,
@@ -110,7 +113,12 @@ export const useTripStore = create<TripState>((set, get) => ({
 
   createAndStartTrip: async () => {
     const { startCoords, startAddress, selectedHospital, calculatedRoute } = get();
-    if (!startCoords || !selectedHospital || !calculatedRoute) return null;
+    if (!startCoords || !selectedHospital || !calculatedRoute) {
+      set({ tripError: 'Missing route or destination coordinates.' });
+      return null;
+    }
+
+    set({ tripError: null });
 
     try {
       // 1. Create trip record
@@ -141,12 +149,15 @@ export const useTripStore = create<TripState>((set, get) => ({
       set({
         activeTrip,
         currentAmbulanceCoord: startCoords,
-        currentWaypointIndex: 0
+        currentWaypointIndex: 0,
+        tripError: null
       });
 
       return activeTrip;
     } catch (err: any) {
-      console.error('Trip creation failed:', err);
+      const msg = err.response?.data?.error || err.message || 'Failed to start trip.';
+      console.error('Trip creation failed:', msg);
+      set({ tripError: msg });
       return null;
     }
   },
