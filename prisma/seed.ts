@@ -39,17 +39,17 @@ async function main() {
 
   const ambulance = driver.ambulances[0];
 
-  // 2. Seed Normal Road Users
+  // 2. Seed Normal Road Users (Positioned along New Delhi AIIMS Emergency Corridor)
   const user1 = await prisma.user.create({
     data: {
-      name: 'Sarah Connor (Commuter)',
+      name: 'Sarah Connor (Commuter - Sri Aurobindo Marg)',
       email: 'sarah@road.org',
       passwordHash,
       role: 'NORMAL_USER',
       location: {
         create: {
-          latitude: 37.7770,
-          longitude: -122.4170 // Directly along route ~250m ahead
+          latitude: 28.5840,
+          longitude: 77.2118 // Directly along New Delhi corridor ~250m ahead
         }
       }
     }
@@ -57,14 +57,14 @@ async function main() {
 
   const user2 = await prisma.user.create({
     data: {
-      name: 'Marcus Vance (Delivery Driver)',
+      name: 'Marcus Vance (Delivery Driver - Green Park)',
       email: 'marcus@road.org',
       passwordHash,
       role: 'NORMAL_USER',
       location: {
         create: {
-          latitude: 37.7810,
-          longitude: -122.4135 // Along route ~650m ahead
+          latitude: 28.5790,
+          longitude: 77.2105 // Along corridor ~700m ahead
         }
       }
     }
@@ -72,52 +72,84 @@ async function main() {
 
   const user3 = await prisma.user.create({
     data: {
-      name: 'Elena Rostova (Off-Route User)',
+      name: 'Elena Rostova (Off-Route User - Lodhi Colony)',
       email: 'elena@road.org',
       passwordHash,
       role: 'NORMAL_USER',
       location: {
         create: {
-          latitude: 37.7745,
-          longitude: -122.4230 // On an adjacent street ~180m off the corridor
+          latitude: 28.5870,
+          longitude: 77.2250 // Off corridor ~1.2km away
         }
       }
     }
   });
 
-  // 3. Seed Hospitals
+  // 3. Seed Major Indian Emergency Hospitals
   const hospitals = [
     {
-      name: 'Metro General Emergency Hospital',
-      address: '750 Harrison St, Central Metro',
-      latitude: 37.7886,
-      longitude: -122.4072,
-      emergencyPhone: '+1 (555) 911-0100',
-      availableBeds: 22
+      name: 'AIIMS Apex Trauma Centre',
+      address: 'Ansari Nagar East, Ring Road, New Delhi, Delhi 110029',
+      latitude: 28.5672,
+      longitude: 77.2096,
+      emergencyPhone: '+91 11 2658 8500',
+      availableBeds: 45
     },
     {
-      name: 'St. Jude Trauma & Surgical Center',
-      address: '900 Pine St, Downtown',
-      latitude: 37.7901,
-      longitude: -122.4150,
-      emergencyPhone: '+1 (555) 911-0200',
-      availableBeds: 15
+      name: 'Safdarjung Hospital Emergency Trauma Centre',
+      address: 'Ring Road, Opposite AIIMS, New Delhi, Delhi 110029',
+      latitude: 28.5701,
+      longitude: 77.2078,
+      emergencyPhone: '+91 11 2616 5060',
+      availableBeds: 32
     },
     {
-      name: 'Bayview Community Urgent Care',
-      address: '1200 Mission Blvd, Bayview',
-      latitude: 37.7651,
-      longitude: -122.4201,
-      emergencyPhone: '+1 (555) 911-0300',
-      availableBeds: 8
+      name: 'Manipal Hospital Comprehensive Trauma Wing',
+      address: '98 HAL Old Airport Road, Kodihalli, Bengaluru, Karnataka 560017',
+      latitude: 12.9592,
+      longitude: 77.6534,
+      emergencyPhone: '+91 80 2502 4444',
+      availableBeds: 28
     },
     {
-      name: 'Sunset Memorial Emergency Wing',
-      address: '450 Lincoln Way, Sunset District',
-      latitude: 37.7648,
-      longitude: -122.4662,
-      emergencyPhone: '+1 (555) 911-0400',
-      availableBeds: 12
+      name: 'Apollo Hospital Bannerghatta',
+      address: '154/11 Opp IIM-B, Bannerghatta Main Rd, Bengaluru, Karnataka 560076',
+      latitude: 12.8938,
+      longitude: 77.5979,
+      emergencyPhone: '+91 80 2630 4050',
+      availableBeds: 25
+    },
+    {
+      name: 'Lilavati Hospital & Research Centre',
+      address: 'A-791 Bandra Reclamation, Bandra West, Mumbai, Maharashtra 400050',
+      latitude: 19.0515,
+      longitude: 72.8295,
+      emergencyPhone: '+91 22 2675 1000',
+      availableBeds: 20
+    },
+    {
+      name: 'KEM Hospital & Seth GS Medical College',
+      address: 'Acharya Donde Marg, Parel, Mumbai, Maharashtra 400012',
+      latitude: 19.0033,
+      longitude: 72.8427,
+      emergencyPhone: '+91 22 2410 7000',
+      availableBeds: 38
+    },
+    {
+      name: 'Apollo Health City Emergency Wing',
+      address: 'Road No. 72, Film Nagar, Jubilee Hills, Hyderabad, Telangana 500033',
+      latitude: 17.4265,
+      longitude: 78.4138,
+      emergencyPhone: '+91 40 2360 7777',
+      availableBeds: 32
+    },
+    {
+      name: 'Fortis Escorts Heart Institute Emergency',
+      address: 'Okhla Road, Sukhdev Vihar, New Delhi, Delhi 110025',
+      latitude: 28.5603,
+      longitude: 77.2831,
+      emergencyPhone: '+91 11 4713 5000',
+      availableBeds: 18
     }
   ];
 
@@ -125,40 +157,40 @@ async function main() {
     await prisma.hospital.create({ data: h });
   }
 
-  // 4. Seed a Past Completed Trip for History Review
+  // 4. Seed a Past Completed Trip along New Delhi AIIMS Corridor
   const samplePolyline: [number, number][] = [
-    [37.7749, -122.4194],
-    [37.7770, -122.4170],
-    [37.7800, -122.4140],
-    [37.7850, -122.4100],
-    [37.7886, -122.4072]
+    [28.5870, 77.2120],
+    [28.5840, 77.2118],
+    [28.5790, 77.2105],
+    [28.5730, 77.2085],
+    [28.5672, 77.2096]
   ];
 
   await prisma.trip.create({
     data: {
       ambulanceId: ambulance.id,
       driverId: driver.id,
-      startLatitude: 37.7749,
-      startLongitude: -122.4194,
-      startAddress: 'Downtown Central Station, 5th Ave',
-      destinationLatitude: 37.7886,
-      destinationLongitude: -122.4072,
-      destinationName: 'Metro General Emergency Hospital',
-      destinationAddress: '750 Harrison St, Central Metro',
+      startLatitude: 28.5870,
+      startLongitude: 77.2120,
+      startAddress: 'Safdarjung / Jor Bagh, Sri Aurobindo Marg, New Delhi',
+      destinationLatitude: 28.5672,
+      destinationLongitude: 77.2096,
+      destinationName: 'AIIMS Apex Trauma Centre',
+      destinationAddress: 'Ansari Nagar East, Ring Road, New Delhi, Delhi 110029',
       routePolyline: JSON.stringify(samplePolyline),
-      distanceMeters: 2350,
-      durationSeconds: 380,
+      distanceMeters: 2850,
+      durationSeconds: 360,
       status: 'COMPLETED',
-      startedAt: new Date(Date.now() - 3600000 * 2), // 2 hours ago
-      completedAt: new Date(Date.now() - 3600000 * 2 + 380000)
+      startedAt: new Date(Date.now() - 3600000 * 2),
+      completedAt: new Date(Date.now() - 3600000 * 2 + 360000)
     }
   });
 
-  console.log('✅ Database seeded successfully!');
+  console.log('✅ Database seeded successfully with Indian hospitals and emergency corridors!');
   console.log('🚑 Driver Account: driver@ambulance.org / password123');
-  console.log('🚗 Road User 1: sarah@road.org / password123 (Corridor at 250m)');
-  console.log('🚗 Road User 2: marcus@road.org / password123 (Corridor at 650m)');
-  console.log('🚗 Road User 3: elena@road.org / password123 (Off-corridor test)');
+  console.log('🚗 Road User 1: sarah@road.org / password123 (Sri Aurobindo Marg, 250m ahead)');
+  console.log('🚗 Road User 2: marcus@road.org / password123 (Corridor at 700m)');
+  console.log('🚗 Road User 3: elena@road.org / password123 (Lodhi Colony, off-corridor)');
 }
 
 main()

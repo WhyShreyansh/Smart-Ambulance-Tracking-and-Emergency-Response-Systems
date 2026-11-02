@@ -36,7 +36,7 @@ export default function DemoPage() {
   const waypoints = scenario?.simulatedRoute || [];
   const currentCoord = waypoints[currentIndex]
     ? { latitude: waypoints[currentIndex][0], longitude: waypoints[currentIndex][1] }
-    : { latitude: 37.7749, longitude: -122.4194 };
+    : { latitude: 28.5870, longitude: 77.2120 };
 
   // Calculate distance from ambulance to each simulated user
   const userDistances = (scenario?.simulatedUsers || []).map((u: any) => {

@@ -10,15 +10,21 @@ interface GeocodeResult {
 
 const geocodeCache = new Map<string, GeocodeResult[]>();
 
-// Realistic default city locations for local demo or fallback (e.g. San Francisco / Central Metro)
+// Realistic default city emergency corridors for local fallback in India
 const DEMO_LOCATIONS: GeocodeResult[] = [
-  { displayName: 'Downtown Central Station, 5th Ave', latitude: 37.7749, longitude: -122.4194 },
-  { displayName: 'Market Street & 8th Crossing', latitude: 37.7785, longitude: -122.4148 },
-  { displayName: 'Bayview Medical Plaza, Mission Blvd', latitude: 37.7651, longitude: -122.4201 },
-  { displayName: 'Civic Center Boulevard & Grove St', latitude: 37.7792, longitude: -122.4191 },
-  { displayName: 'Sunset Emergency Clinic, Lincoln Way', latitude: 37.7648, longitude: -122.4662 },
-  { displayName: 'Memorial General Hospital, Harrison St', latitude: 37.7886, longitude: -122.4072 },
-  { displayName: 'St. Jude Emergency Center, Pine Street', latitude: 37.7901, longitude: -122.4150 }
+  { displayName: 'AIIMS Apex Trauma Centre, Ring Road, New Delhi, Delhi 110029', latitude: 28.5672, longitude: 77.2096 },
+  { displayName: 'Safdarjung Hospital Emergency, Sri Aurobindo Marg, New Delhi, Delhi 110029', latitude: 28.5701, longitude: 77.2078 },
+  { displayName: 'Connaught Place Inner Circle, New Delhi, Delhi 110001', latitude: 28.6315, longitude: 77.2167 },
+  { displayName: 'Manipal Hospital Emergency Wing, 98 Old Airport Road, Bengaluru, Karnataka 560017', latitude: 12.9592, longitude: 77.6534 },
+  { displayName: 'Apollo Hospital Trauma Care, Bannerghatta Road, Bengaluru, Karnataka 560076', latitude: 12.8938, longitude: 77.5979 },
+  { displayName: 'Indiranagar 100 Feet Road, Bengaluru, Karnataka 560038', latitude: 12.9733, longitude: 77.6405 },
+  { displayName: 'Lilavati Hospital & Research Centre, Bandra West, Mumbai, Maharashtra 400050', latitude: 19.0515, longitude: 72.8295 },
+  { displayName: 'KEM Hospital & Medical College, Parel, Mumbai, Maharashtra 400012', latitude: 19.0033, longitude: 72.8427 },
+  { displayName: 'Bandra Kurla Complex (BKC), Mumbai, Maharashtra 400051', latitude: 19.0657, longitude: 72.8687 },
+  { displayName: 'Apollo Health City Emergency, Jubilee Hills, Hyderabad, Telangana 500033', latitude: 17.4265, longitude: 78.4138 },
+  { displayName: 'Hitec City Cyber Towers, Madhapur, Hyderabad, Telangana 500081', latitude: 17.4504, longitude: 78.3808 },
+  { displayName: 'Apollo Hospital Greams Road, Thousand Lights, Chennai, Tamil Nadu 600006', latitude: 13.0583, longitude: 80.2525 },
+  { displayName: 'SSKM Hospital Apex Trauma Wing, AJC Bose Road, Kolkata, West Bengal 700020', latitude: 22.5392, longitude: 88.3427 }
 ];
 
 export class GeocodingService {
@@ -31,14 +37,27 @@ export class GeocodingService {
     }
 
     try {
-      const url = `${config.nominatimGeocodingUrl}/search?format=json&q=${encodeURIComponent(query)}&limit=8&addressdetails=1`;
-      const response = await axios.get(url, {
-        timeout: 6000,
+      // 1. Try search with priority for India region
+      const indiaUrl = `${config.nominatimGeocodingUrl}/search?format=json&q=${encodeURIComponent(query)}&countrycodes=in&limit=8&addressdetails=1`;
+      let response = await axios.get(indiaUrl, {
+        timeout: 5000,
         headers: {
           'User-Agent': 'SmartAmbulancePlatform/1.0 (emergency-mobility@example.com)',
           'Accept-Language': 'en'
         }
       });
+
+      // If no results specifically in India, fall back to global search
+      if (!response.data || !Array.isArray(response.data) || response.data.length === 0) {
+        const globalUrl = `${config.nominatimGeocodingUrl}/search?format=json&q=${encodeURIComponent(query)}&limit=8&addressdetails=1`;
+        response = await axios.get(globalUrl, {
+          timeout: 4000,
+          headers: {
+            'User-Agent': 'SmartAmbulancePlatform/1.0 (emergency-mobility@example.com)',
+            'Accept-Language': 'en'
+          }
+        });
+      }
 
       if (response.data && Array.isArray(response.data) && response.data.length > 0) {
         const results: GeocodeResult[] = response.data.map((item: any) => ({
@@ -50,14 +69,14 @@ export class GeocodingService {
         return results;
       }
     } catch (err: any) {
-      logger.warn(`Nominatim geocoding failed (${err.message}). Using fallback locations.`);
+      logger.warn(`Nominatim geocoding failed (${err.message}). Using Indian fallback locations.`);
     }
 
-    // Filter local demo locations
+    // Filter local Indian demo locations
     const matches = DEMO_LOCATIONS.filter((loc) =>
       loc.displayName.toLowerCase().includes(trimmed)
     );
-    const finalResults = matches.length > 0 ? matches : DEMO_LOCATIONS.slice(0, 3);
+    const finalResults = matches.length > 0 ? matches : DEMO_LOCATIONS.slice(0, 4);
     geocodeCache.set(trimmed, finalResults);
     return finalResults;
   }

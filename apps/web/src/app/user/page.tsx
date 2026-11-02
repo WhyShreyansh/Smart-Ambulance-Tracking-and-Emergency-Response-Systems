@@ -8,6 +8,7 @@ import { UserRole, Coordinates } from '@ambulane/shared';
 import LeafletMap from '../../components/Map/LeafletMap';
 import UserStatusPanel from '../../components/User/UserStatusPanel';
 import SafetyDisclaimer from '../../components/Common/SafetyDisclaimer';
+import { DEFAULT_INDIA_CENTER, IndianCityPreset } from '../../lib/indianCities';
 import {
   Car,
   ShieldCheck,
@@ -38,16 +39,16 @@ export default function UserDashboardPage() {
     }
   }, [user, isLoading, router]);
 
-  // Set default initial location if none set yet (e.g. at waypoint along demo route)
+  // Set default initial location along New Delhi AIIMS Emergency Corridor
   useEffect(() => {
     if (!userLocation) {
-      setUserLocation({ latitude: 37.7774, longitude: -122.4166 });
+      setUserLocation({ latitude: 28.5840, longitude: 77.2118 });
     }
   }, [userLocation, setUserLocation]);
 
   const mapCenter: [number, number] = userLocation
     ? [userLocation.latitude, userLocation.longitude]
-    : [37.7749, -122.4194];
+    : DEFAULT_INDIA_CENTER;
 
   return (
     <div className="flex h-[calc(100vh-65px)] flex-col lg:flex-row overflow-hidden bg-slate-100">
@@ -122,14 +123,17 @@ export default function UserDashboardPage() {
               : null
           }
           isEmergencyActive={!!currentAlert}
+          onCitySelect={(city: IndianCityPreset) => {
+            setUserLocation(city.testUserAhead);
+          }}
           onMapClick={(coords) => setUserLocation(coords)}
           className="h-full w-full"
         />
 
         {/* Map Header Floating Overlay */}
-        <div className="absolute top-4 left-4 z-[400] flex items-center gap-2 rounded-xl bg-white/95 px-3.5 py-2 shadow-lg backdrop-blur-md border border-slate-200/80 text-xs font-semibold text-slate-800">
-          <span className="flex h-2.5 w-2.5 rounded-full bg-blue-600 animate-pulse" />
-          <span>Click on map anytime to reposition your vehicle</span>
+        <div className="absolute top-16 left-4 sm:top-16 sm:left-4 z-[400] flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 shadow-md backdrop-blur-md border border-slate-200/80 text-[11px] font-semibold text-slate-800">
+          <span className="flex h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
+          <span>Click on map to reposition or pick a metro above</span>
         </div>
       </main>
     </div>

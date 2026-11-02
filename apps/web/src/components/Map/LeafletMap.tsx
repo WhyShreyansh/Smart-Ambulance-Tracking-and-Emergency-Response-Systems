@@ -2,7 +2,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Coordinates } from '@ambulane/shared';
-import { Layers, Map, Satellite, Compass } from 'lucide-react';
+import { Layers, Map, Satellite, Compass, Sparkles } from 'lucide-react';
+import {
+  DEFAULT_INDIA_CENTER,
+  INDIAN_CITY_PRESETS,
+  IndianCityPreset
+} from '../../lib/indianCities';
 
 interface LeafletMapProps {
   center?: [number, number];
@@ -14,6 +19,8 @@ interface LeafletMapProps {
   routePolyline?: [number, number][] | null;
   isEmergencyActive?: boolean;
   onMapClick?: (coords: Coordinates) => void;
+  onCitySelect?: (preset: IndianCityPreset) => void;
+  selectedCityId?: string;
   otherUsers?: Array<{
     id: string;
     name: string;
@@ -25,8 +32,16 @@ interface LeafletMapProps {
   className?: string;
 }
 
-// Real Free Map Tile Layer Providers (No API Key Required)
+// Real Free Map Tile Layer Providers (Zero API Key Required)
 const MAP_PROVIDERS = {
+  india_osm: {
+    name: 'India HD (HOT)',
+    url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+    options: {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, Humanitarian OSM'
+    }
+  },
   streets: {
     name: 'Street Map',
     url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
@@ -37,7 +52,7 @@ const MAP_PROVIDERS = {
     }
   },
   osm: {
-    name: 'OpenStreetMap',
+    name: 'OSM Standard',
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     options: {
       maxZoom: 19,
@@ -55,7 +70,7 @@ const MAP_PROVIDERS = {
 };
 
 export default function LeafletMap({
-  center = [37.7749, -122.4194],
+  center = DEFAULT_INDIA_CENTER,
   zoom = 14,
   ambulanceLocation,
   userLocation,
@@ -64,6 +79,8 @@ export default function LeafletMap({
   routePolyline,
   isEmergencyActive = false,
   onMapClick,
+  onCitySelect,
+  selectedCityId,
   otherUsers = [],
   className = 'h-full w-full'
 }: LeafletMapProps) {
@@ -74,7 +91,7 @@ export default function LeafletMap({
   const polylineLayerRef = useRef<any>(null);
   const corridorLayerRef = useRef<any>(null);
 
-  const [activeLayer, setActiveLayer] = useState<'streets' | 'osm' | 'satellite'>('streets');
+  const [activeLayer, setActiveLayer] = useState<'india_osm' | 'streets' | 'osm' | 'satellite'>('india_osm');
   const [showLayerMenu, setShowLayerMenu] = useState(false);
 
   // Switch Tile Layer
@@ -366,9 +383,54 @@ export default function LeafletMap({
     <div className={`relative ${className} overflow-hidden`}>
       <div ref={mapContainerRef} className="h-full w-full min-h-[300px]" />
 
+      {/* Floating Indian Metro Preset Jump Bar (Top-Left) */}
+      <div className="absolute top-4 left-4 z-[400] hidden sm:flex items-center gap-1.5 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1.5 shadow-lg pointer-events-auto">
+        <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1 px-1">
+          <span>🇮🇳</span>
+          <span className="hidden md:inline">India:</span>
+        </span>
+        <div className="flex items-center gap-1">
+          {INDIAN_CITY_PRESETS.map((city) => {
+            const isSelected = selectedCityId === city.id;
+            return (
+              <button
+                key={city.id}
+                type="button"
+                onClick={() => {
+                  if (mapInstanceRef.current) {
+                    mapInstanceRef.current.flyTo(city.center, city.zoom);
+                  }
+                  if (onCitySelect) onCitySelect(city);
+                }}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap ${
+                  isSelected
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                {city.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Floating Free Map Style Switcher Control (Top-Right) */}
       <div className="absolute top-4 right-4 z-[400] flex flex-col items-end pointer-events-auto">
         <div className="flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-lg">
+          <button
+            type="button"
+            onClick={() => setActiveLayer('india_osm')}
+            title="India High-Detail OSM (National Highways & Local Roads)"
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeLayer === 'india_osm'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <span>🇮🇳</span>
+            <span>India HD</span>
+          </button>
           <button
             type="button"
             onClick={() => setActiveLayer('streets')}

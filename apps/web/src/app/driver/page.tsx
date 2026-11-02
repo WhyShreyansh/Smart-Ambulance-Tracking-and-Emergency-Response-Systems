@@ -22,6 +22,7 @@ import {
   ChevronRight,
   X
 } from 'lucide-react';
+import { DEFAULT_INDIA_CENTER, IndianCityPreset } from '../../lib/indianCities';
 
 export default function DriverDashboardPage() {
   const router = useRouter();
@@ -51,13 +52,23 @@ export default function DriverDashboardPage() {
     fetchTripHistory();
   }, [fetchTripHistory]);
 
+  // Default initial start to New Delhi AIIMS corridor if none selected
+  useEffect(() => {
+    if (!startCoords && !activeTrip) {
+      setStartCoords(
+        { latitude: 28.5870, longitude: 77.2120 },
+        'Safdarjung / Jor Bagh, Sri Aurobindo Marg, New Delhi'
+      );
+    }
+  }, [startCoords, activeTrip, setStartCoords]);
+
   const mapCenter: [number, number] = currentAmbulanceCoord
     ? [currentAmbulanceCoord.latitude, currentAmbulanceCoord.longitude]
     : startCoords
     ? [startCoords.latitude, startCoords.longitude]
     : selectedHospital
     ? [selectedHospital.latitude, selectedHospital.longitude]
-    : [37.7749, -122.4194];
+    : DEFAULT_INDIA_CENTER;
 
   const mapPolyline = activeTrip?.routePolyline || calculatedRoute?.coordinates;
 
@@ -128,10 +139,26 @@ export default function DriverDashboardPage() {
           routePolyline={mapPolyline}
           isEmergencyActive={isEmergencyActive}
           otherUsers={[
-            { id: 'sim-1', name: 'Sarah (Ahead 250m)', latitude: 37.7774, longitude: -122.4166, isAlerted: isEmergencyActive, isSimulated: true },
-            { id: 'sim-2', name: 'Marcus (Ahead 650m)', latitude: 37.7806, longitude: -122.4137, isAlerted: false, isSimulated: true },
-            { id: 'sim-3', name: 'Elena (Off Route)', latitude: 37.7745, longitude: -122.4230, isAlerted: false, isSimulated: true }
+            { id: 'sim-1', name: 'Sarah (Aurobindo Marg ~250m)', latitude: 28.5840, longitude: 77.2118, isAlerted: isEmergencyActive, isSimulated: true },
+            { id: 'sim-2', name: 'Marcus (Green Park ~700m)', latitude: 28.5790, longitude: 77.2105, isAlerted: false, isSimulated: true },
+            { id: 'sim-3', name: 'Elena (Lodhi Colony - Off Route)', latitude: 28.5870, longitude: 77.2250, isAlerted: false, isSimulated: true }
           ]}
+          onCitySelect={(city: IndianCityPreset) => {
+            if (activeTrip) return;
+            setStartCoords(
+              { latitude: city.origin.latitude, longitude: city.origin.longitude },
+              city.origin.name
+            );
+            setSelectedHospital({
+              id: `hosp_${city.id}`,
+              name: city.destinationHospital.name,
+              address: city.destinationHospital.address,
+              latitude: city.destinationHospital.latitude,
+              longitude: city.destinationHospital.longitude,
+              emergencyPhone: city.destinationHospital.emergencyPhone,
+              availableBeds: city.destinationHospital.availableBeds
+            });
+          }}
           onMapClick={(coords) => {
             if (activeTrip) return;
             if (!startCoords) {
@@ -150,10 +177,10 @@ export default function DriverDashboardPage() {
           className="h-full w-full"
         />
 
-        {/* Map Floating Status Pill */}
-        <div className="absolute top-4 left-4 z-[400] flex items-center gap-2 rounded-xl bg-white/95 px-3.5 py-2 shadow-lg backdrop-blur-md border border-slate-200/80 text-xs font-semibold text-slate-800">
-          <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span>GPS & Real-Time Telemetry Active</span>
+        {/* Map Floating Status Pill (Top-Center on mobile, next to buttons on desktop) */}
+        <div className="absolute top-16 left-4 sm:top-16 sm:left-4 z-[400] flex items-center gap-2 rounded-xl bg-white/95 px-3 py-1.5 shadow-md backdrop-blur-md border border-slate-200/80 text-[11px] font-semibold text-slate-800">
+          <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span>India Emergency Corridor Active</span>
         </div>
       </main>
 

@@ -33,13 +33,13 @@ export default function LandingPage() {
     router.push('/user');
   };
 
-  // Sample route preview for landing hero
+  // Sample route preview for landing hero (New Delhi AIIMS Emergency Corridor)
   const samplePolyline: [number, number][] = [
-    [37.7749, -122.4194],
-    [37.7765, -122.4175],
-    [37.7785, -122.4150],
-    [37.7820, -122.4110],
-    [37.7886, -122.4072]
+    [28.5870, 77.2120],
+    [28.5840, 77.2118],
+    [28.5790, 77.2105],
+    [28.5730, 77.2085],
+    [28.5672, 77.2096]
   ];
 
   return (
@@ -129,15 +129,15 @@ export default function LandingPage() {
 
                 <div className="h-80 w-full rounded-2xl overflow-hidden mt-2 relative">
                   <LeafletMap
-                    center={[37.7810, -122.4135]}
+                    center={[28.5780, 77.2105]}
                     zoom={14}
-                    ambulanceLocation={{ latitude: 37.7765, longitude: -122.4175 }}
-                    hospitalLocation={{ latitude: 37.7886, longitude: -122.4072 }}
+                    ambulanceLocation={{ latitude: 28.5840, longitude: 77.2118 }}
+                    hospitalLocation={{ latitude: 28.5672, longitude: 77.2096 }}
                     routePolyline={samplePolyline}
                     isEmergencyActive={true}
                     otherUsers={[
-                      { id: '1', name: 'Sarah (Ahead)', latitude: 37.7785, longitude: -122.4150, isAlerted: true },
-                      { id: '2', name: 'Marcus (Route)', latitude: 37.7820, longitude: -122.4110, isAlerted: false }
+                      { id: '1', name: 'Sarah (Aurobindo Marg)', latitude: 28.5810, longitude: 77.2110, isAlerted: true },
+                      { id: '2', name: 'Marcus (Green Park)', latitude: 28.5750, longitude: 77.2095, isAlerted: false }
                     ]}
                   />
                 </div>

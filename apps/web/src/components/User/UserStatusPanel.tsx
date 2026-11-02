@@ -167,15 +167,15 @@ export default function UserStatusPanel({
           text: `🎯 Paired! Placed 200m ahead of ambulance heading towards ${res.data.destinationName || 'Hospital'}.`
         });
       } else {
-        // Fallback: Place along the known demo route waypoint
-        setUserLocation({ latitude: 37.7774, longitude: -122.4166 });
+        // Fallback: Place along the known Indian demo route waypoint (Sri Aurobindo Marg, New Delhi)
+        setUserLocation({ latitude: 28.5840, longitude: 77.2118 });
         setStatusMsg({
           type: 'info',
-          text: 'Ambulance is not yet on a trip. Placed at Central Corridor (37.7774, -122.4166). Start an ambulance trip in the other window to test!'
+          text: 'Ambulance is not yet on a trip. Placed along Sri Aurobindo Marg, New Delhi (28.5840, 77.2118). Start an ambulance trip in the other window to test!'
         });
       }
     } catch {
-      setUserLocation({ latitude: 37.7774, longitude: -122.4166 });
+      setUserLocation({ latitude: 28.5840, longitude: 77.2118 });
     } finally {
       setIsPairingWithAmbulance(false);
     }
