@@ -1,8 +1,8 @@
+@import 'leaflet/dist/leaflet.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@import 'leaflet/dist/leaflet.css';
 
 :root {
   --background: #f8fafc;
@@ -18,12 +18,19 @@ body {
   overflow-x: hidden;
 }
 
-/* Leaflet map container fix */
+/* Leaflet map container explicit height & full dimensions */
 .leaflet-container {
-  width: 100%;
-  height: 100%;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
   z-index: 10;
   font-family: inherit;
+  background-color: #e5e7eb;
+}
+
+/* Ensure tile images render with proper bounds and crisp imagery */
+.leaflet-tile {
+  visibility: inherit !important;
 }
 
 /* Pulsing radar effect for emergency alerts */

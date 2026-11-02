@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Coordinates } from '@ambulane/shared';
+import { Layers, Map, Satellite, Compass } from 'lucide-react';
 
 interface LeafletMapProps {
   center?: [number, number];
@@ -24,6 +25,35 @@ interface LeafletMapProps {
   className?: string;
 }
 
+// Real Free Map Tile Layer Providers (No API Key Required)
+const MAP_PROVIDERS = {
+  streets: {
+    name: 'Street Map',
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    options: {
+      subdomains: 'abcd',
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    }
+  },
+  osm: {
+    name: 'OpenStreetMap',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    options: {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }
+  },
+  satellite: {
+    name: 'Satellite View',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    options: {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+    }
+  }
+};
+
 export default function LeafletMap({
   center = [37.7749, -122.4194],
   zoom = 14,
@@ -39,9 +69,29 @@ export default function LeafletMap({
 }: LeafletMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
+  const currentTileLayerRef = useRef<any>(null);
   const markersRef = useRef<{ [key: string]: any }>({});
   const polylineLayerRef = useRef<any>(null);
   const corridorLayerRef = useRef<any>(null);
+
+  const [activeLayer, setActiveLayer] = useState<'streets' | 'osm' | 'satellite'>('streets');
+  const [showLayerMenu, setShowLayerMenu] = useState(false);
+
+  // Switch Tile Layer
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+    const map = mapInstanceRef.current;
+
+    import('leaflet').then((L) => {
+      if (currentTileLayerRef.current) {
+        map.removeLayer(currentTileLayerRef.current);
+      }
+
+      const provider = MAP_PROVIDERS[activeLayer];
+      currentTileLayerRef.current = L.tileLayer(provider.url, provider.options).addTo(map);
+      currentTileLayerRef.current.bringToBack();
+    });
+  }, [activeLayer]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !mapContainerRef.current) return;
@@ -57,14 +107,13 @@ export default function LeafletMap({
         const map = L.map(mapContainerRef.current, {
           center,
           zoom,
-          zoomControl: false
+          zoomControl: false,
+          fadeAnimation: true
         });
 
-        // Add OpenStreetMap Tile Layer
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors',
-          maxZoom: 19
-        }).addTo(map);
+        // Add Active Free Map Tile Layer
+        const provider = MAP_PROVIDERS[activeLayer];
+        currentTileLayerRef.current = L.tileLayer(provider.url, provider.options).addTo(map);
 
         L.control.zoom({ position: 'bottomright' }).addTo(map);
 
@@ -75,9 +124,17 @@ export default function LeafletMap({
         }
 
         mapInstanceRef.current = map;
+
+        // Force leaflet to recalculate container geometry
+        setTimeout(() => {
+          if (map) map.invalidateSize();
+        }, 150);
       }
 
       const map = mapInstanceRef.current;
+
+      // Ensure proper container size
+      map.invalidateSize();
 
       if (center && (!routePolyline || routePolyline.length < 2)) {
         map.setView(center, map.getZoom() || zoom);
@@ -97,7 +154,7 @@ export default function LeafletMap({
           corridorLayerRef.current = L.polyline(routePolyline as any, {
             color: '#ef4444',
             weight: 36,
-            opacity: 0.22,
+            opacity: 0.25,
             lineCap: 'round',
             lineJoin: 'round'
           }).addTo(map);
@@ -175,7 +232,7 @@ export default function LeafletMap({
         const userIcon = L.divIcon({
           className: 'custom-user-marker',
           html: `
-            <div class="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-lg">
+            <div class="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-lg text-sm">
               🚗
             </div>
           `,
@@ -195,7 +252,7 @@ export default function LeafletMap({
         }
       }
 
-      // 4. User Destination Marker (if user set a destination)
+      // 4. User Destination Marker
       if (userDestination) {
         const destLatLng = [userDestination.latitude, userDestination.longitude];
         const destIcon = L.divIcon({
@@ -252,7 +309,6 @@ export default function LeafletMap({
 
       // 6. Other / Simulated Road Users
       const activeOtherUserIds = new Set(otherUsers.map((u) => u.id));
-      // Remove stale markers
       Object.keys(markersRef.current).forEach((key) => {
         if (key.startsWith('other_') && !activeOtherUserIds.has(key.replace('other_', ''))) {
           map.removeLayer(markersRef.current[key]);
@@ -307,10 +363,55 @@ export default function LeafletMap({
   ]);
 
   return (
-    <div className={`relative ${className}`}>
-      <div ref={mapContainerRef} className="h-full w-full" />
+    <div className={`relative ${className} overflow-hidden`}>
+      <div ref={mapContainerRef} className="h-full w-full min-h-[300px]" />
 
-      {/* Map Legend */}
+      {/* Floating Free Map Style Switcher Control (Top-Right) */}
+      <div className="absolute top-4 right-4 z-[400] flex flex-col items-end pointer-events-auto">
+        <div className="flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-lg">
+          <button
+            type="button"
+            onClick={() => setActiveLayer('streets')}
+            title="Clean Street Map"
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeLayer === 'streets'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Map className="h-3.5 w-3.5" />
+            <span>Street</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveLayer('osm')}
+            title="OpenStreetMap Standard"
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeLayer === 'osm'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Compass className="h-3.5 w-3.5" />
+            <span>OSM</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveLayer('satellite')}
+            title="Real Satellite Imagery"
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeLayer === 'satellite'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Satellite className="h-3.5 w-3.5" />
+            <span>Satellite</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Map Legend (Bottom-Left) */}
       <div className="absolute bottom-4 left-4 z-[400] rounded-xl border border-slate-200/80 bg-white/95 p-3 shadow-lg backdrop-blur-md text-xs space-y-1.5 pointer-events-auto">
         <div className="font-semibold text-slate-800 text-[11px] uppercase tracking-wider mb-1">
           Map Legend
@@ -327,6 +428,12 @@ export default function LeafletMap({
           <span className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[10px] text-white">🚗</span>
           <span>You / Road Users</span>
         </div>
+        {userDestination && (
+          <div className="flex items-center gap-2 text-purple-700 font-medium">
+            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-purple-600 text-[10px] text-white">🏁</span>
+            <span>Your Destination</span>
+          </div>
+        )}
         {isEmergencyActive && (
           <div className="flex items-center gap-2 text-red-600 font-medium">
             <span className="inline-block h-2.5 w-6 rounded-full bg-red-400 opacity-60"></span>
